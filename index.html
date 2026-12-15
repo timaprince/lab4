@@ -1,0 +1,261 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Футболисты — Лабораторная №4</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: linear-gradient(135deg, #1e3c72, #2a5298);
+            min-height: 100vh;
+            padding: 40px 20px;
+            color: #333;
+        }
+
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+        }
+
+        h1 {
+            text-align: center;
+            color: white;
+            margin-bottom: 30px;
+            font-size: 2.5rem;
+            text-shadow: 0 2px 4px rgba(0,0,0,0.3);
+        }
+
+        .card {
+            background: white;
+            border-radius: 16px;
+            padding: 25px;
+            margin-bottom: 30px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.2);
+        }
+
+        form h2 {
+            margin-bottom: 20px;
+            color: #1e3c72;
+        }
+
+        .form-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+        }
+
+        input {
+            padding: 14px 16px;
+            border: 2px solid #e0e0e0;
+            border-radius: 10px;
+            font-size: 16px;
+            transition: border 0.3s;
+        }
+
+        input:focus {
+            outline: none;
+            border-color: #2a5298;
+        }
+
+        button {
+            background: linear-gradient(135deg, #2a5298, #1e3c72);
+            color: white;
+            border: none;
+            padding: 14px 28px;
+            border-radius: 10px;
+            font-size: 16px;
+            cursor: pointer;
+            transition: transform 0.2s, box-shadow 0.2s;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(42, 82, 152, 0.4);
+        }
+
+        #loader {
+            text-align: center;
+            color: white;
+            font-size: 1.2rem;
+            margin: 20px 0;
+            display: none;
+        }
+
+        #error {
+            background: #ffebee;
+            color: #c62828;
+            padding: 12px 16px;
+            border-radius: 8px;
+            margin: 15px 0;
+            display: none;
+        }
+
+        .players-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+            gap: 20px;
+        }
+
+        .player {
+            background: white;
+            border-radius: 16px;
+            padding: 20px;
+            box-shadow: 0 6px 20px rgba(0,0,0,0.1);
+            position: relative;
+            transition: transform 0.2s;
+        }
+
+        .player:hover {
+            transform: translateY(-5px);
+        }
+
+        .player strong {
+            font-size: 1.3rem;
+            color: #1e3c72;
+            display: block;
+            margin-bottom: 8px;
+        }
+
+        .player p {
+            margin: 6px 0;
+            color: #555;
+        }
+
+        .delete-btn {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            background: #e53935;
+            padding: 8px 12px;
+            font-size: 14px;
+            border-radius: 8px;
+        }
+
+        .delete-btn:hover {
+            background: #c62828;
+        }
+
+        @media (max-width: 600px) {
+            .form-grid {
+                grid-template-columns: 1fr;
+            }
+            h1 { font-size: 2rem; }
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>⚽ Футболисты</h1>
+
+        <div id="loader">Загрузка данных...</div>
+        <div id="error"></div>
+
+        <div class="card">
+            <form id="playerForm">
+                <h2>Добавить нового футболиста</h2>
+                <div class="form-grid">
+                    <input type="text" id="name" placeholder="Имя" required>
+                    <input type="text" id="team" placeholder="Команда" required>
+                    <input type="text" id="position" placeholder="Позиция" required>
+                    <input type="number" id="goals" placeholder="Голы" value="0" required>
+                </div>
+                <button type="submit">Добавить</button>
+            </form>
+        </div>
+
+        <div id="playersList" class="players-grid"></div>
+    </div>
+
+    <script>
+        const API_URL = "http://127.0.0.1:8000/players";
+
+        const loader = document.getElementById("loader");
+        const errorDiv = document.getElementById("error");
+        const playersList = document.getElementById("playersList");
+        const form = document.getElementById("playerForm");
+
+        function showError(message) {
+            errorDiv.textContent = message;
+            errorDiv.style.display = "block";
+            setTimeout(() => errorDiv.style.display = "none", 4000);
+        }
+
+        async function loadPlayers() {
+            loader.style.display = "block";
+            playersList.innerHTML = "";
+
+            try {
+                const response = await fetch(API_URL);
+                if (!response.ok) throw new Error();
+                const players = await response.json();
+
+                if (players.length === 0) {
+                    playersList.innerHTML = "<p style='color:white; text-align:center; grid-column:1/-1;'>Список пуст</p>";
+                    return;
+                }
+
+                players.forEach(player => {
+                    const div = document.createElement("div");
+                    div.className = "player";
+                    div.innerHTML = `
+                        <button class="delete-btn" onclick="deletePlayer(${player.id})">✕</button>
+                        <strong>${player.имя || player.name || "Без имени"}</strong>
+                        <p>🏆 ${player.команда || player.team || "—"}</p>
+                        <p>📍 ${player.позиция || player.position || "—"}</p>
+                        <p>⚽ Голы: <b>${player.голы ?? player.goals ?? 0}</b></p>
+                    `;
+                    playersList.appendChild(div);
+                });
+            } catch (err) {
+                showError("Не удалось загрузить данные. Проверьте, что сервер запущен.");
+            } finally {
+                loader.style.display = "none";
+            }
+        }
+
+        form.addEventListener("submit", async (e) => {
+            e.preventDefault();
+            const data = {
+                name: document.getElementById("name").value,
+                team: document.getElementById("team").value,
+                position: document.getElementById("position").value,
+                goals: parseInt(document.getElementById("goals").value) || 0
+            };
+
+            try {
+                const response = await fetch(API_URL, {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify(data)
+                });
+                if (!response.ok) throw new Error();
+                form.reset();
+                loadPlayers();
+            } catch (err) {
+                showError("Ошибка при добавлении футболиста");
+            }
+        });
+
+        async function deletePlayer(id) {
+            if (!confirm("Удалить футболиста?")) return;
+            try {
+                const response = await fetch(`${API_URL}/${id}`, { method: "DELETE" });
+                if (!response.ok) throw new Error();
+                loadPlayers();
+            } catch (err) {
+                showError("Ошибка при удалении");
+            }
+        }
+
+        loadPlayers();
+    </script>
+</body>
+</html>
